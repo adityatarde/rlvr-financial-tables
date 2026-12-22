@@ -1,0 +1,68 @@
+# What this file does: lists paths git must never track.
+# Three reasons a path lands here: it is private, it is secret, or it is
+# large/regenerable (models and data are released on the Hugging Face Hub,
+# not through git).
+
+# --- Private working files -------------------------------------------------
+# Local assistant instructions and private working notes. They sit next to
+# the code but are not part of the project and must never be committed.
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.private/
+
+# --- Secrets ---------------------------------------------------------------
+# API tokens (Hugging Face, experiment tracker) are read from the environment.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.netrc
+
+# --- Python ----------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# --- Training and evaluation artifacts --------------------------------------
+# Regenerable from code + seed, or too large for git. Curated result tables
+# and figures are committed under results/ instead.
+outputs/
+checkpoints/
+runs/
+logs/
+wandb/
+trackio/
+mlruns/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+data/raw/
+data/cache/
+data/generated/
+.cache/
+
+# --- Local exports ----------------------------------------------------------
+# A PDF copy of the README made for reading. The Markdown file is the source.
+/README.pdf
+
+# --- OS and editor ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp

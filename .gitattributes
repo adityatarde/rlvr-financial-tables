@@ -1,0 +1,14 @@
+# This repo is edited on Windows and run inside WSL2/Linux.
+# Windows ends lines with CRLF, Linux with LF. A shell script saved with CRLF
+# fails in Linux with "bad interpreter: /bin/bash^M", and mixed endings make
+# every line look changed in a diff. So: store and check out LF everywhere.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes, never try to diff them as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.parquet binary
+*.safetensors binary
