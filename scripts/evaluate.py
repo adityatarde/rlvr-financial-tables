@@ -52,25 +52,30 @@ def code_version() -> dict:
             "script_sha256": sha(Path(__file__).resolve())}
 
 
-def data_version(split: str) -> dict:
+def write_atomic(path: Path, text: str) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def load_items(split: str, limit: int | None, finqa_n: int,
+               out_dir: Path) -> tuple[list[dict], dict]:
+    """The items, and hashes of the exact bytes they were read from (taken at
+    load time, so a file regenerated during a long split cannot be recorded)."""
     if split == "finqa":
         from rlvr_fin import finqa
-        return {"finqa_raw_sha256": finqa.SHA256[:16], "finqa_audit_sha256": sha(finqa.AUDIT),
-                "finqa_slice_ids_sha256": sha(finqa.SLICE_IDS)}
-    return {"data_sha256": sha(ROOT / "data/generated" / f"{split}.jsonl")}
-
-
-def load_items(split: str, limit: int | None, finqa_n: int, out_dir: Path) -> list[dict]:
-    if split == "finqa":
+        version = {"finqa_raw_sha256": finqa.SHA256[:16], "finqa_audit_sha256": sha(finqa.AUDIT),
+                   "finqa_slice_ids_sha256": sha(finqa.SLICE_IDS)}
         items, stats = load_slice(n=finqa_n)
         # The slice is defined by ids, recorded here (ids only, no FinQA text),
         # so later milestones are compared on exactly the same items.
-        (out_dir / "finqa_slice.json").write_text(json.dumps(stats, indent=2))
+        write_atomic(out_dir / "finqa_slice.json", json.dumps(stats, indent=2))
         print(f"  finqa: { {k: v for k, v in stats.items() if k != 'ids'} }")
-        return items
-    with open(ROOT / "data/generated" / f"{split}.jsonl") as f:
-        items = [json.loads(line) for line in f]
-    return items[:limit] if limit else items
+        return items, version
+    raw = (ROOT / "data/generated" / f"{split}.jsonl").read_bytes()
+    items = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    version = {"data_sha256": hashlib.sha256(raw).hexdigest()[:16]}
+    return (items[:limit] if limit else items), version
 
 
 def run(model, tokenizer, split, mode, k, limit, out_dir, args):
@@ -78,7 +83,9 @@ def run(model, tokenizer, split, mode, k, limit, out_dir, args):
     if args.skip_existing and path.exists():
         print(f"{split} {mode}: exists, skipped ({path})", flush=True)
         return None
-    items = load_items(split, limit, args.finqa_n, out_dir)
+    items, data_version = load_items(split, limit, args.finqa_n, out_dir)
+    if not items:
+        raise SystemExit(f"{split}: no items")
     greedy = mode == "greedy"
     print(f"{split} {mode}: {len(items)} items x {k}", flush=True)
     t0 = time.perf_counter()
@@ -101,7 +108,7 @@ def run(model, tokenizer, split, mode, k, limit, out_dir, args):
             "generation_kwargs": generation_kwargs(greedy, k, args.max_new_tokens),
             "batch_sequences": args.batch, "max_batch_tokens": args.batch_tokens,
             "executed_batches": executed, "seed": args.seed, "code": args.code,
-            "data": data_version(split), "model": args.model, "versions": args.versions,
+            "data": data_version, "model": args.model, "versions": args.versions,
             "finished": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
 
@@ -152,7 +159,7 @@ def main() -> None:
         if rec:
             meta["runs"] = [r for r in meta["runs"] if r["file"] != rec["file"]] + [rec]
             # Written after every split, so an interrupted run keeps its record.
-            meta_path.write_text(json.dumps(meta, indent=2, default=str))
+            write_atomic(meta_path, json.dumps(meta, indent=2, default=str))
 
 
 if __name__ == "__main__":

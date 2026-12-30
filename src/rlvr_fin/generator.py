@@ -19,6 +19,11 @@ How one item is made:
    rounds to zero. A question whose wrong method gives the right answer at the
    requested precision cannot tell the two apart, and GRPO would be paid for
    the wrong method (this was 7.7% of training items before the check).
+   What this rule removes, by construction: very small changes (|percent
+   change| below about 2%) and CAGRs below about 3-4% in magnitude, because
+   there the plausible wrong methods (simple averaging, continuous
+   compounding, dividing by the new value) round to the same answer as the
+   right one. The test sets do not measure those regimes.
 
 How the splits differ (SPLITS at the bottom):
 
@@ -316,13 +321,17 @@ def _q(name: str, labels: dict[str, str]) -> str:
     return lab if lab.isupper() or "&" in lab else lab[0].lower() + lab[1:]
 
 
-def fam_lookup(rng, fin, years, labels, statement_rows):
+def fam_lookup(rng, fin, years, labels, statement_rows, scale=1.0):
     item = rng.choice([r for r in statement_rows])
     t = rng.randrange(len(years))
     v = Fraction(fin[item][t])
     # Ask in millions only for figures of at least 1 million: a few thousand
-    # dollars "in USD millions" rounds to 0.0 and tests nothing.
-    convert = rng.random() < 0.35 and abs(v) >= 1000
+    # dollars "in USD millions" rounds to 0.0 and tests nothing. The threshold
+    # scales with the split's revenue range (scale = 1 in training, 1,000 in
+    # test_range), so the share of conversion questions is the same in every
+    # split. A fixed threshold made nearly every test_range value eligible:
+    # 38% of its change questions needed a conversion against 10% in training.
+    convert = rng.random() < 0.35 and abs(v) >= 1000 * scale
     others = [Fraction(fin[item][s]) for s in range(len(years)) if s != t]
     others += [Fraction(fin[r][t]) for r in statement_rows if r != item]
     if convert:
@@ -341,13 +350,13 @@ def _two_years(rng, years):
     return a, b
 
 
-def fam_change(rng, fin, years, labels, statement_rows):
+def fam_change(rng, fin, years, labels, statement_rows, scale=1.0):
     item = rng.choice(statement_rows)
     a, b = _two_years(rng, years)
     va, vb = Fraction(fin[item][a]), Fraction(fin[item][b])
     d = vb - va
     others = [Fraction(fin[r][b] - fin[r][a]) for r in statement_rows if r != item]
-    convert = rng.random() < 0.35 and abs(d) >= 1000
+    convert = rng.random() < 0.35 and abs(d) >= 1000 * scale  # see fam_lookup
     k = Fraction(1, 1000) if convert else Fraction(1)
     return dict(vars=dict(item=_q(item, labels), y1=years[a], y2=years[b]),
                 fmt="millions1" if convert else "thousands",
@@ -364,16 +373,17 @@ def fam_pct_change(rng, fin, years, labels, statement_rows):
     item = rng.choice(statement_rows)
     a, b = _two_years(rng, years)
     va, vb = Fraction(fin[item][a]), Fraction(fin[item][b])
-    if va <= 0 or vb == va:
+    # Both values positive: a percent change across a sign change (a provision
+    # of 113 becoming a benefit of (21), "-118.6%") is not meaningful.
+    if va <= 0 or vb <= 0 or vb == va:
         return None
     wrong_cell = [_pct(Fraction(fin[r][b]), Fraction(fin[r][a]))
                   for r in statement_rows if r != item and fin[r][a] > 0]
     wrong_cell += [_pct(Fraction(fin[item][j]), Fraction(fin[item][i]))
                    for i in range(len(years)) for j in range(len(years))
                    if i != j and (i, j) != (a, b) and fin[item][i] > 0]
-    wrong_op = [vb - va, vb / va * 100]
-    if vb != 0:  # dividing by the new value instead of the old one
-        wrong_op.append((vb - va) / vb * 100)
+    # Difference, ratio, dividing by the new value, and the midpoint formula.
+    wrong_op = [vb - va, vb / va * 100, (vb - va) / vb * 100, _midpoint_pct(vb, va)]
     return dict(vars=dict(item=_q(item, labels), y1=years[a], y2=years[b]), fmt="pct1",
                 value=_pct(vb, va), decimals=1, unit="percent", steps=2,
                 distractors={"wrong_cell": wrong_cell, "wrong_operation": wrong_op,
@@ -390,6 +400,21 @@ CONFUSABLE = {"operating_income": ["pretax"], "gross_profit": ["operating_income
               "net_income": ["pretax"]}
 
 
+def _midpoint_pct(new: Fraction, old: Fraction) -> Fraction:
+    """The midpoint ("arc") percent change, a real formula but not the one asked."""
+    return (new - old) / ((new + old) / 2) * 100
+
+
+def _forgot_one_expense(fin, item, t) -> list[Fraction]:
+    """Operating income computed from gross profit minus only one of R&D and
+    SG&A: a slip that is only possible when the operating income row is hidden
+    and has to be rebuilt."""
+    if item != "operating_income":
+        return []
+    gp = Fraction(fin["gross_profit"][t])
+    return [gp - fin["rnd"][t], gp - fin["sga"][t]]
+
+
 def fam_margin(rng, fin, years, labels, statement_rows):
     item = rng.choice(list(MARGIN_NAMES))
     t = rng.randrange(len(years))
@@ -401,6 +426,8 @@ def fam_margin(rng, fin, years, labels, statement_rows):
                for s in range(len(years)) if s != t]
     others.append(Fraction(fin["cogs"][t]) / rev * 100)
     others += [Fraction(fin[c][t]) / rev * 100 for c in CONFUSABLE[item]]
+    if derived_hidden:
+        others += [x / rev * 100 for x in _forgot_one_expense(fin, item, t)]
     wrong_op = [rev / Fraction(fin[item][t]) * 100] if fin[item][t] else []
     return dict(vars=dict(item=_q(item, labels), name=MARGIN_NAMES[item],
                           rev=_q("revenue", labels), y=years[t]),
@@ -416,17 +443,20 @@ def fam_derived_pct_change(rng, fin, years, labels, statement_rows):
         return None  # the caller hides the derived row; see make_item
     a, b = _two_years(rng, years)
     va, vb = Fraction(fin[item][a]), Fraction(fin[item][b])
-    if va <= 0 or vb == va:
+    if va <= 0 or vb <= 0 or vb == va:  # see fam_pct_change
         return None
     wrong_cell = [_pct(Fraction(fin[r][b]), Fraction(fin[r][a]))
                   for r in ["revenue", "cogs", "net_income"] + CONFUSABLE[item]
                   if fin[r][a] > 0]
+    wrong_cell += [_pct(xb, xa) for xa, xb in zip(_forgot_one_expense(fin, item, a),
+                                                    _forgot_one_expense(fin, item, b))
+                   if xa > 0]
     return dict(vars=dict(item=_q(item, labels), y1=years[a], y2=years[b]), fmt="pct1",
                 value=_pct(vb, va), decimals=1, unit="percent",
                 steps=4 if item == "operating_income" else 3,
                 distractors={"wrong_cell": wrong_cell,
-                             "wrong_operation": [vb - va] + ([(vb - va) / vb * 100]
-                                                             if vb != 0 else []),
+                             "wrong_operation": [vb - va, (vb - va) / vb * 100,
+                                                 _midpoint_pct(vb, va)],
                              "sign": [-_pct(vb, va)]})
 
 
@@ -539,6 +569,10 @@ def fam_margin_pp_change(rng, fin, years, labels, statement_rows):
         if other != item:
             mo = [Fraction(fin[other][t]) / Fraction(fin["revenue"][t]) * 100 for t in (a, b)]
             wrong_cell.append(mo[1] - mo[0])
+    if item not in statement_rows:  # operating income rebuilt with one expense missing
+        fa, fb = _forgot_one_expense(fin, item, a), _forgot_one_expense(fin, item, b)
+        wrong_cell += [xb / Fraction(fin["revenue"][b]) * 100 - xa / Fraction(fin["revenue"][a]) * 100
+                       for xa, xb in zip(fa, fb)]
     wrong_op = [m[1], m[0]]
     if m[0] != 0:
         wrong_op.append((m[1] - m[0]) / m[0] * 100)
@@ -558,6 +592,7 @@ FAMILIES = {
     "margin_pp_change": fam_margin_pp_change,
 }
 BALANCE_FAMILIES = {"ratio"}
+SCALED_FAMILIES = {"lookup", "change"}  # whose unit conversion depends on magnitude
 
 
 # ---------------------------------------------------------------------------
@@ -599,7 +634,8 @@ def make_item(rng: random.Random, cfg: SplitConfig, index: int,
             hide |= {"gross_profit", "operating_income"}
         rows = [r for r in rows if r not in hide]
 
-    spec = FAMILIES[family](rng, fin, years, labels, rows)
+    extra = {"scale": cfg.revenue_range[0] / 2_000} if family in SCALED_FAMILIES else {}
+    spec = FAMILIES[family](rng, fin, years, labels, rows, **extra)
     if spec is None:
         return None
     value = _to_float(spec["value"])

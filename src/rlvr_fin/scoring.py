@@ -58,12 +58,14 @@ MAX_ABS = 1e15        # larger answers are treated as unusable, never scored
 _ANSWER_LINE = re.compile(
     r"^[\s*_`#>]*(?:[-\u2022]\s+|\d+[.)]\s+)?(?:final\s+)?answer\s*[*_]*\s*:[*_`\s]*(.*)$",
     re.IGNORECASE)
-# A number as models write them: optional sign, $, thousands separators in
-# groups of exactly three, decimals, parentheses for negatives. "15,7" is not a
-# number here (it reads as two numbers, a format failure), so a European decimal
-# comma can never be misread as 157.
+# A number as models write them: optional sign, thousands separators in groups
+# of exactly three, decimals, parentheses for negatives. "15,7" is not a number
+# here (it reads as two numbers, a format failure), so a European decimal comma
+# can never be misread as 157. A sign is captured on either side of an opening
+# parenthesis, so that "-(15.7)" is seen whole (and refused) instead of losing
+# its minus. Currency signs, percent signs and LaTeX are removed by _clean first.
 _NUMBER = re.compile(
-    r"\(?[-+]?\$?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\)?|\(?[-+]?\$?\s*\.\d+\)?")
+    r"[-+]?\(?[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\)?|[-+]?\(?[-+]?\.\d+\)?")
 # Every dash-like character a model might use as a minus sign.
 _DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"),
                         "-")
@@ -76,14 +78,22 @@ class Parsed:
 
 
 def parse_number(token: str) -> float | None:
-    """'(1,234.5)' -> -1234.5, '$15.7' -> 15.7, '−3' -> -3.0. None if not a number,
-    including '(-15.7)', where a sign inside the parentheses makes the sign of
-    the whole ambiguous."""
+    """'(1,234.5)' -> -1234.5, '$15.7' -> 15.7, '−3' -> -3.0. None if the sign is
+    ambiguous: a sign next to parentheses ('(-15.7)', '-(15.7)'), or a
+    parenthesis that is not closed ('(15.7 million)' reaches here as '(15.7').
+    Each of these once parsed silently with the wrong sign."""
     s = token.strip().translate(_DASHES).replace("$", "").replace(" ", "")
-    negative = s.startswith("(") and s.endswith(")")
-    s = s.strip("()").replace(",", "")
-    if negative and s[:1] in "+-":
+    opened, closed = "(" in s, s.endswith(")")
+    if opened != closed:
         return None
+    negative = opened and closed
+    if negative:
+        if not s.startswith("("):
+            return None  # a sign before the parenthesis
+        s = s[1:-1]
+        if s[:1] in "+-":
+            return None  # a sign inside it
+    s = s.replace(",", "")
     try:
         v = float(s)
     except ValueError:
@@ -93,9 +103,16 @@ def parse_number(token: str) -> float | None:
 
 def _clean(line: str) -> str:
     line = line.translate(_DASHES)
-    # Drop LaTeX and markdown wrappers: \boxed{15.7}, $15.7$, **15.7**
+    # Drop LaTeX and markdown wrappers: \boxed{15.7}, $15.7$, \$15.7, \(15.7\),
+    # **15.7**, and the percent sign (both forms are accepted anyway).
     line = re.sub(r"\\boxed\{([^}]*)\}", r"\1", line)
-    return line.replace("*", "").replace("`", "").strip()
+    line = re.sub(r"\\[()\[\]]", " ", line)       # \( \) \[ \]
+    line = line.replace("\\,", "")                 # LaTeX thin space: 1\,234
+    line = re.sub(r"\\?[$%~]", "", line)           # $ \$ % \% ~
+    line = line.replace("*", "").replace("`", "")
+    # "- 15.7" and "- (15.7)": a sign separated from its number by a space.
+    line = re.sub(r"(?<![\w.)])([-+])\s+(?=[\d.(])", r"\1", line)
+    return line.strip()
 
 
 def _numbers_on_line(line: str) -> list[float | None]:
@@ -111,12 +128,16 @@ def extract_answer(text: str) -> Parsed:
             continue
         content = m.group(1)
         if not _clean(content):
-            # A heading such as "**Final Answer:**": the answer is on the next
-            # non-empty line, unless that line is itself an Answer line.
-            nxt = next((x for x in lines[i + 1:] if x.strip()), "")
-            if not nxt or _ANSWER_LINE.match(nxt):
+            # A heading such as "**Final Answer:**". If an explicit Answer line
+            # with content follows, that line is the answer and the heading is
+            # skipped. Otherwise the answer is the next line that has a digit,
+            # stepping over separators and LaTeX delimiters ("---", "$$", "\[").
+            rest = lines[i + 1:]
+            if any((a := _ANSWER_LINE.match(x)) and _clean(a.group(1)) for x in rest):
                 continue
-            content = nxt
+            content = next((x for x in rest if re.search(r"\d", x)), "")
+            if not content:
+                continue
         contents.append(content)
     if not contents:
         return Parsed(None, "no_answer")
@@ -193,25 +214,28 @@ def strict_match(pred: float | None, gold_rounded: float, decimals: int) -> bool
 
 
 def old_band_match(pred: float | None, gold: float, decimals: int | None, unit: str) -> bool:
-    """The discarded reward: within max(1% of the gold, half a unit of the
-    requested precision). A superset of relaxed_match; reported only."""
+    """The discarded v1 reward, exactly: within max(1% of the gold, half a unit
+    of the requested precision) of the exact gold, either form for percents.
+    Reported only, so results can be compared with the discarded first run.
+    Every correctly rounded answer passes it (it is within half a unit of the
+    gold); an answer with extra decimals can pass relaxed and fail it."""
     if not _usable(pred):
         return False
     half_unit = 0.5 * 10.0 ** -decimals if decimals is not None else 0.0
-    return relaxed_match(pred, gold, decimals, unit) or _within(
-        pred, gold, max(OLD_REL_TOL * abs(gold), half_unit), unit)
+    return _within(pred, gold, max(OLD_REL_TOL * abs(gold), half_unit), unit)
 
 
-def _truncation_error(pred: float, gold: float, decimals: int, text: str) -> bool:
+def _truncation_error(pred: float, gold: float, decimals: int, unit: str, text: str) -> bool:
     """True if the completion shows an intermediate value that rounds to the gold
-    at the requested precision, and the answer is that value truncated."""
+    at the requested precision, and the answer is that value truncated. The
+    fraction form (0.2954 for 29.54%) counts only on percentage questions."""
     target = _quantize(gold, decimals, ROUND_HALF_UP)
     p = _dec(pred)
     for m in _NUMBER.finditer(_clean(text)):
         v = parse_number(m.group(0))
         if v is None or not _usable(v):
             continue
-        for x in (_dec(v), _as_percent(v)):
+        for x in (_dec(v), _as_percent(v)) if unit == "percent" else (_dec(v),):
             if (-x.as_tuple().exponent > decimals
                     and _quantize(x, decimals, ROUND_HALF_UP) == target
                     and _quantize(x, decimals, ROUND_DOWN) == p):
@@ -220,12 +244,18 @@ def _truncation_error(pred: float, gold: float, decimals: int, text: str) -> boo
 
 
 def _decimal_dropped(pred: float, gold: float, decimals: int | None) -> bool:
-    """The gold's own digits written without the decimal point: 15.71 -> 1571."""
-    if pred != int(pred) or decimals == 0:
+    """The gold's own digits written without the decimal point: 15.71 -> 1571
+    (or 157 for one decimal). At least as many digits as were asked for, and no
+    padding zeros the gold does not have (15000 for 1.5 is a scale error)."""
+    if pred == 0 or pred != int(pred) or decimals == 0:
         return False
+    low = 1 if decimals is None else decimals
     top = 4 if decimals is None else decimals + 2
-    for j in range(1, top + 1):
-        if _quantize(gold, j, ROUND_HALF_UP).scaleb(j) == _dec(pred):
+    for j in range(low, top + 1):
+        q = _quantize(gold, j, ROUND_HALF_UP)
+        if j > low and q == _quantize(gold, j - 1, ROUND_HALF_UP):
+            break  # the gold has no more digits
+        if q.scaleb(j) == _dec(pred):
             return True
     return False
 
@@ -244,7 +274,7 @@ def classify_failure(parsed: Parsed, gold: float, distractors: dict[str, list[fl
     # Rounding needs evidence in the completion itself (an unrounded value that
     # rounds to the gold, written truncated), so it can go before the stored
     # wrong answers without swallowing them.
-    if decimals is not None and _truncation_error(pred, gold, decimals, text):
+    if decimals is not None and _truncation_error(pred, gold, decimals, unit, text):
         return "rounding"
     hits = {
         category
@@ -283,6 +313,6 @@ def score(text: str, gold: float, gold_rounded: float, decimals: int | None, uni
         "parse_status": parsed.status,
         "relaxed": relaxed,
         "strict": strict,
-        "old_band": relaxed or old_band_match(pred, gold, decimals, unit),
+        "old_band": old_band_match(pred, gold, decimals, unit),
         "failure": failure,
     }

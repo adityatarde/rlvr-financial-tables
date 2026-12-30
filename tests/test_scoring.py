@@ -173,11 +173,52 @@ def test_final_answer_heading_reads_the_next_line():
     assert extract_answer("**Final Answer:** 15.7").value == 15.7
 
 
-def test_signed_value_in_parentheses_is_not_flipped():
-    # Once parsed as +15.7: rewarded for a positive gold.
-    assert extract_answer("Answer: (-15.7)").status == "unparseable"
-    assert extract_answer("Answer: (\u221215.7)").status == "unparseable"
-    assert extract_answer("Answer: -(15.7)").value == -15.7
+@pytest.mark.parametrize("text", ["Answer: (-15.7)", "Answer: (\u221215.7)", "Answer: -(15.7)",
+                                  "Answer: +(15.7)", "Answer: -(15.7%)", "Answer: (-15.7%)",
+                                  "Answer: -(15.7 million)", "Answer: (15.7 million)"])
+def test_ambiguous_signs_are_refused(text):
+    # Each of these once parsed with a silently wrong sign, which the reward
+    # would pay for whenever the gold had the other sign.
+    assert extract_answer(text).status == "unparseable"
+
+
+@pytest.mark.parametrize("text", ["Answer: -\\$15.7", "Answer: \u2212\\$15.7", "Answer: - $ 15.7",
+                                  "Answer: \\boxed{-\\$15.7}", "Answer: $-15.7$", "Answer: \\( -15.7 \\)",
+                                  "Answer: -15.7\\%", "Answer: (15.7%)", "Answer: (15.7)%"])
+def test_minus_survives_currency_latex_and_percent(text):
+    assert extract_answer(text).value == -15.7
+
+
+def test_latex_delimiters_are_not_parentheses():
+    assert extract_answer("Answer: \\(15.7\\)").value == 15.7
+    assert extract_answer("Answer: 1\\,234").value == 1234
+
+
+@pytest.mark.parametrize("text", ["**Final Answer:**\n---\nAnswer: 15.7",
+                                  "### Final Answer:\n$$\n\\boxed{15.7}\n$$\nAnswer: 15.7",
+                                  "**Final Answer:**\n\\[\n\\boxed{15.7}\n\\]"])
+def test_heading_steps_over_separators_and_delimiters(text):
+    assert extract_answer(text).value == 15.7
+
+
+def test_rounding_evidence_uses_fraction_form_only_for_percents():
+    text = "cash ratio = 0.0375\nAnswer: 3.7"
+    d = {"wrong_cell": [3.7]}
+    assert classify_failure(extract_answer(text), 3.772, d, 1, "value", text=text) == "wrong_cell"
+
+
+def test_decimal_dropped_rejects_rounded_and_padded_forms():
+    ok = extract_answer
+    assert classify_failure(ok("Answer: 0"), 0.04, {}, 2, "value") != "decimal_dropped"
+    assert classify_failure(ok("Answer: 1"), 0.06, {}, 2, "value") != "decimal_dropped"
+    assert classify_failure(ok("Answer: 15000"), 1.5, {}, 2, "value") != "decimal_dropped"
+    assert classify_failure(ok("Answer: 157"), 15.7068, {}, 1, "percent") == "decimal_dropped"
+
+
+def test_old_band_is_exactly_the_v1_band():
+    # 0.74 and 0.66 both round to 0.7, so relaxed pays; the v1 band did not.
+    assert relaxed_match(0.74, 0.66, 1, "value")
+    assert not old_band_match(0.74, 0.66, 1, "value")  # 0.08 > max(0.0066, 0.05)
 
 
 def test_fraction_route_is_exact_at_halves():

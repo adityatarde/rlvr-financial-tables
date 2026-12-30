@@ -53,6 +53,8 @@ mlruns/
 data/raw/
 data/cache/
 data/generated/
+# Completions on FinQA restate its text; only scores and summaries are committed.
+results/*/completions/finqa_*
 .cache/
 
 # --- Local exports ----------------------------------------------------------

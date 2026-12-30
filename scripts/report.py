@@ -46,7 +46,12 @@ def load(run: Path) -> dict[tuple[str, str], list[dict]]:
     for path in sorted((run / "completions").glob("*.jsonl.gz")):
         split, mode = path.name.replace(".jsonl.gz", "").rsplit("_", 1)
         with gzip.open(path, "rt") as f:
-            out[(split, mode)] = [json.loads(line) for line in f]
+            recs = [json.loads(line) for line in f]
+        if not recs:
+            raise SystemExit(f"{path} is empty")
+        if mode == "greedy" and split not in SPLIT_ORDER:
+            raise SystemExit(f"{path}: greedy split {split!r} is not in the report")
+        out[(split, mode)] = recs
     return out
 
 
@@ -191,18 +196,21 @@ def figures(run, label, rows, fam_rows, fail_rows, samp):
     setup()
     fig_dir = run / "figures"
     fig_dir.mkdir(parents=True, exist_ok=True)
+    if not rows:
+        print("no greedy splits: figures skipped")
+        return
 
     # 1. Accuracy by split, correct and strict, with intervals (dot plot).
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
     ys = list(range(len(rows)))[::-1]
-    for offset, key, color, label in [(0.12, "relaxed", SERIES[0], "Correct (training reward)"),
-                                      (-0.12, "strict", SERIES[1], "Strict form (reported only)")]:
+    for offset, key, color, series in [(0.12, "relaxed", SERIES[0], "Correct (training reward)"),
+                                       (-0.12, "strict", SERIES[1], "Strict form (reported only)")]:
         first = True
         for y, r in zip(ys, rows):
             if r[key] is None:
                 continue
             _errorbar(ax, None, y + offset, r[key], fmt="o", color=color, capsize=3,
-                      elinewidth=1, label=label if first else None)
+                      elinewidth=1, label=series if first else None)
             first = False
     ax.set_yticks(ys, [SPLIT_LABEL[r["split"]] for r in rows])
     ax.set_xlim(0, 100)

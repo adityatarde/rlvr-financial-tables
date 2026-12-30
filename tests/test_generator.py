@@ -105,3 +105,51 @@ def test_heldout_families_use_all_templates(splits):
     used = {i.template_id for i in splits[2]}
     for fam in HELDOUT_FAMILIES:
         assert {f"{fam}/{j}" for j in range(len(TEMPLATES[fam]))} <= used
+
+
+def test_tax_moves_differently_from_pretax():
+    # With one fixed rate, tax, net income and pretax had identical percent
+    # changes, and the separability rule removed them from test_range.
+    rng = random.Random(3)
+    varying, wrong_sign = 0, 0
+    for _ in range(300):
+        f = make_financials(rng, 3, (2_000, 200_000))
+        rates = {round(f["tax"][t] / f["pretax"][t], 3) for t in range(3) if f["pretax"][t] > 0}
+        varying += len(rates) > 1
+        wrong_sign += sum(f["tax"][t] * f["pretax"][t] < 0 for t in range(3))
+    assert varying > 250
+    assert wrong_sign == 0  # a loss year books a benefit, never a charge
+
+
+def _family_items(name, n=300, seed=4, **cfg):
+    from rlvr_fin.generator import make_item
+    config = SplitConfig("probe", n, seed, [name], **cfg)
+    rng = random.Random(seed)
+    items = (make_item(rng, config, i, family=name) for i in range(n * 3))
+    return [it for it in items if it is not None][:n]
+
+
+def test_cagr_distractors_include_continuous_compounding():
+    # total change, total / periods, the root over the wrong number of periods,
+    # and the continuous-compounding rate ln(end/start) / periods
+    for it in _family_items("cagr", 50):
+        assert len(it.distractors["wrong_operation"]) >= 4, it.id
+
+
+def test_margin_change_lists_every_other_margin():
+    for it in _family_items("margin_pp_change", 50):
+        assert len(it.distractors["wrong_cell"]) >= 3, it.id
+
+
+def test_unit_conversion_share_matches_across_revenue_ranges():
+    def share(**cfg):
+        items = _family_items("change", 1500, seed=9, **cfg)
+        return sum(it.decimals == 1 for it in items) / len(items)
+    base, big = share(), share(revenue_range=(2_000_000, 200_000_000))
+    assert abs(base - big) < 0.04, (base, big)
+
+
+def test_percent_change_never_crosses_zero():
+    for fam in ("pct_change", "derived_pct_change"):
+        for it in _family_items(fam, 200):
+            assert it.answer > -100, it.id

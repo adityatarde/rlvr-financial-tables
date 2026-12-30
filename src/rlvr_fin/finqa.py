@@ -5,7 +5,9 @@ surrounding text. Code and data are MIT-licensed (github.com/czyssrs/FinQA,
 Copyright 2021 Zhiyu Chen). We download the public test set from a pinned
 commit, verify its checksum, keep questions with a numeric answer, and take a
 fixed random slice. No FinQA text is stored in this repository: only item ids
-(data/finqa_audit.json, results/*/finqa_slice.json).
+(data/finqa_audit.json, data/finqa_slice_ids.json, results/*/finqa_slice.json).
+Model completions on FinQA restate its text, so results/*/completions/finqa_*
+is git-ignored and only the scores and summaries are committed.
 
 Rendering. The table is rendered from FinQA's original table (table_ori), not
 its preprocessed one, which turned dashes into "2014"/"2013" (the Unicode code
@@ -16,9 +18,9 @@ provably equal (the row below repeats with that period); otherwise its labels
 are printed as a "(column groups: ...)" caption rather than over the wrong
 columns. In the
 running text, the same lost escapes are mapped back where that is unambiguous:
-"201c"/"201d" are quotes and " 2019s" is an apostrophe-s. A "2013" or "2014"
-that stood for a dash inside the text cannot be told apart from a year, so it
-is left as is.
+"201c"/"201d" are quotes, " 2019s" is an apostrophe-s, and a "2014"/"2013"
+glued to the next word is a dash. A free-standing "2013" or "2014" that stood
+for a dash cannot be told apart from a year, so it is left as is.
 
 Gold answers. Each item has a display answer (for example "15.7%") and the
 executed result of its gold program (exe_ans, for example 0.157). We score
@@ -82,7 +84,15 @@ def _clean_cell(cell: str) -> str:
 
 
 def _clean_text(text: str) -> str:
-    text = re.sub(r"(\w) 2019(s)\b", r"\1'\2", text)
+    text = re.sub(r"(\S) 2019(s)\b", r"\1'\2", text)       # "inc . 2019s" too
+    # Doubled single quotes: "2018 2018roars 2019 2019" -> "roars".
+    text = re.sub(r"\b2018 2018(?=[a-z])", '"', text)
+    text = re.sub(r"(?<=[a-z]) 2019 2019(?=\W|$)", ' "', text)
+    # A dash glued to a word ("2014during", "governance 2014director") cannot be
+    # a year. A free-standing "2014" can, so it is left alone.
+    text = re.sub(r"\b2014(?=[a-z])", "\u2014", text)
+    text = re.sub(r"\b2013(?=[a-z])", "\u2013", text)
+    text = re.sub(r"(\\n)+\s*$", "", text)                 # literal "\n" at the end
     # Left quote, standalone or glued to the next word ("201cfifo", "201cs&p").
     text = re.sub(r"\b201c(?=\w|\s|$)", '"', text)
     # Right quote, standalone or before an "s" ("201ds").
@@ -224,7 +234,10 @@ def load_slice(n: int = 200, seed: int = 0) -> tuple[list[dict], dict]:
         raise RuntimeError(f"{SLICE_IDS} holds n={frozen['n']}, seed={frozen['seed']}")
     by_id = {it["id"]: it for it in items}
     audit = _audit()
-    bad = [i for i in frozen["ids"] if i not in by_id or i in audit]
+    audited = set(json.loads(AUDIT.read_text())["audited_ids"])
+    bad = [i for i in frozen["ids"] if i not in by_id or i in audit or i not in audited]
+    if len(set(frozen["ids"])) != len(frozen["ids"]):
+        raise RuntimeError(f"{SLICE_IDS} has duplicate ids")
     if bad:
         raise RuntimeError(f"{len(bad)} frozen slice ids are no longer usable, e.g. {bad[0]}")
     sliced = [by_id[i] for i in frozen["ids"]]

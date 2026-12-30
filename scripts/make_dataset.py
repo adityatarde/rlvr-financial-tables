@@ -25,13 +25,13 @@ def main() -> None:
     splits = generate_all()
     rows = []
     for name, items in splits.items():
-        with open(OUT / f"{name}.jsonl", "w") as f:
+        with open(OUT / f"{name}.jsonl", "w", encoding="utf-8", newline="\n") as f:
             for it in items:
                 f.write(json.dumps(it.to_dict()) + "\n")
         per_family = collections.defaultdict(list)
         for it in items:
             per_family[it.family].append(it)
-        with open(SAMPLES / f"{name}.jsonl", "w") as f:
+        with open(SAMPLES / f"{name}.jsonl", "w", encoding="utf-8", newline="\n") as f:
             for fam in sorted(per_family):
                 for it in per_family[fam][:2]:
                     f.write(json.dumps(it.to_dict()) + "\n")
@@ -40,8 +40,8 @@ def main() -> None:
                          "mean_steps": round(sum(i.n_steps for i in its) / len(its), 2)})
         print(f"{name:<14} {len(items):>5} items  " +
               "  ".join(f"{f}={len(v)}" for f, v in sorted(per_family.items())))
-    with open(STATS / "dataset_stats.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+    with open(STATS / "dataset_stats.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 

@@ -7,7 +7,11 @@ def test_quotes_keep_the_word_they_touch():
     # The left quote of S&P is written "201cs&p": the s belongs to S&P.
     assert _clean_text("( 201cs&p 500 index 201d )") == '( "s&p 500 index " )'
     assert _clean_text("( 201cfifo 201d )") == '( "fifo " )'
-    assert _clean_text("the 201dsurvivors 201d") != ""
+    assert _clean_text("group inc . 2019s liabilities") == "group inc .'s liabilities"
+    assert _clean_text("the 2018 2018roars 2019 2019 era") == 'the "roars " era'
+    assert _clean_text("governance 2014director and 2014during") == \
+        "governance \u2014director and \u2014during"
+    assert _clean_text("what was the change?\\n\\n") == "what was the change?"
     assert _clean_text("company 2019s sales") == "company's sales"
     assert _clean_text("in 2013 and 2014") == "in 2013 and 2014"  # years stay
 
@@ -35,3 +39,22 @@ def test_display_parsing():
     assert _parse_display("15.7%") == 15.7
     assert _parse_display("$ 56.7 million") == 56.7
     assert _parse_display("1.371:1") == 1.371
+
+
+def test_single_group_header_spans_every_column():
+    row = _spread_header(["", "At December 31,"], 4, ["(In thousands)", "2016", "2015", "2014"])
+    assert row == ["", "At December 31,", "At December 31,", "At December 31,"]
+
+
+def test_frozen_slice_files_are_consistent():
+    import json
+    from rlvr_fin.finqa import AUDIT, SLICE_IDS
+    audit = json.loads(AUDIT.read_text())
+    ids = json.loads(SLICE_IDS.read_text())["ids"]
+    excluded = {x["id"] for x in audit["excluded"]}
+    assert len(ids) == len(set(ids)) == 200
+    assert set(ids) <= set(audit["audited_ids"])
+    assert not set(ids) & excluded
+    assert excluded <= set(audit["audited_ids"])
+    # ids and categories only, never FinQA text
+    assert all(set(x) == {"id", "category"} for x in audit["excluded"])
