@@ -30,7 +30,7 @@ Cells will hold accuracy with a 95% confidence interval, averaged over training 
 
 ## Milestones
 
-- [ ] M1 Environment and a zero-shot baseline running locally
+- [x] M1 Environment and a zero-shot baseline running locally
 - [ ] M2 Data generator, evaluation harness, baseline table
 - [ ] M3 SFT result
 - [ ] M4 GRPO learning: training reward and held-out accuracy both rising
@@ -44,7 +44,19 @@ Cells will hold accuracy with a 95% confidence interval, averaged over training 
 
 ## Reproducing
 
-Setup and run commands arrive with M1 and M2. Everything is sized for a single 16 GB GPU.
+Tested on Windows 11 with WSL2 (Ubuntu 24.04) and one RTX 4090 Laptop GPU with 16 GB. Any Linux machine with a recent NVIDIA driver should work. No CUDA toolkit is needed, because the PyTorch wheels bundle the CUDA runtime.
+
+```bash
+git clone https://github.com/adityatarde/rlvr-financial-tables.git
+cd rlvr-financial-tables
+bash scripts/setup_wsl.sh        # installs uv, the pinned environment (uv.lock), checks the GPU
+source scripts/wsl_env.sh        # per shell: environment, model cache and output locations
+uv run python scripts/zero_shot_demo.py
+```
+
+The demo prints the exact prompt after the chat template is applied, how numbers are tokenized, the greedy answer, and a group of eight sampled answers. Reference output is in [results/m1/](results/m1/).
+
+On WSL, keep the virtual environment and the model cache on the Linux disk. `scripts/wsl_env.sh` does this. Reading multi-gigabyte weights from `/mnt/c` is slow.
 
 ## Limitations known before any result
 

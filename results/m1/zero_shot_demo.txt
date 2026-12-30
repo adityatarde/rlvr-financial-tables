@@ -1,0 +1,59 @@
+============================== 1. rendered prompt
+<|im_start|>system
+You answer questions about financial tables. Work through the calculation briefly, step by step. Then give the result on a final line in exactly this form:
+Answer: <number>
+Write the number without units, currency symbols or thousands separators.<|im_end|>
+<|im_start|>user
+Income statement (USD thousands)
+                    FY2024    FY2025
+Revenue             48,200    53,900
+Cost of revenue     29,100    31,800
+Operating expenses  11,400    12,700
+
+Question: By what percent did gross profit grow from FY2024 to FY2025? Answer as a percentage rounded to one decimal place.<|im_end|>
+<|im_start|>assistant
+
+[168 prompt tokens]
+============================== 2. tokenization of '48,200 - 29,100 = 19,100'
+['4', '8', ',', '2', '0', '0', ' -', ' ', '2', '9', ',', '1', '0', '0', ' =', ' ', '1', '9', ',', '1', '0', '0']
+============================== 3. greedy answer
+To find the percent growth in gross profit from FY2024 to FY2025:
+
+**Step 1: Calculate gross profit for each year**
+
+Gross profit = Revenue - Cost of revenue
+
+- FY2024: 48,200 - 29,100 = 19,100
+- FY2025: 53,900 - 31,800 = 22,100
+
+**Step 2: Calculate the percent increase**
+
+Formula:  
+$$
+\text{Percent Growth} = \left( \frac{\text{New Value} - \text{Old Value}}{\text{Old Value}} \right) \times 100
+$$
+
+$$
+= \left( \frac{22,100 - 19,100}{19,100} \right) \times 100 = \left( \frac{3,000}{19,100} \right) \times 100
+$$
+
+$$
+= 0.15707 \times 100 = 15.707\%
+$$
+
+**Step 3: Round to one decimal place**
+
+Answer: 15.7
+[283 tokens in 12.8s, 22 tok/s]
+[ends with end-of-turn token: True]
+============================== 4. 8 sampled answers at temperature 1.0
+  sample 0: Answer: 15.7
+  sample 1: Answer: 15.7
+  sample 2: Answer: 15.7
+  sample 3: Answer: 15.7
+  sample 4: Answer: 15.7
+  sample 5: Answer: 15.7
+  sample 6: Answer: 15.7
+  sample 7: Answer: 15.7
+[group of 8 in 12.5s]
+peak GPU memory: 8.0 GiB

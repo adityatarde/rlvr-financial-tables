@@ -1,0 +1,14 @@
+python        3.12.3
+torch         2.16.0
+transformers  5.27.1
+accelerate    1.16.0
+peft          0.22.0
+bitsandbytes  0.51.0
+trl           1.21.0
+datasets      5.2.0
+cuda build    13.2
+cuda usable   True
+gpu           NVIDIA GeForce RTX 4090 Laptop GPU
+vram          16.0 GiB
+bf16          True
+matmul ok     (4096, 4096)
