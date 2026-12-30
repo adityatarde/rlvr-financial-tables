@@ -182,8 +182,10 @@ def test_ambiguous_signs_are_refused(text):
     assert extract_answer(text).status == "unparseable"
 
 
-@pytest.mark.parametrize("text", ["Answer: -\\$15.7", "Answer: \u2212\\$15.7", "Answer: - $ 15.7",
-                                  "Answer: \\boxed{-\\$15.7}", "Answer: $-15.7$", "Answer: \\( -15.7 \\)",
+@pytest.mark.parametrize("text", ["Answer: -\\$15.7", "Answer: \u2212\\$15.7", "Answer: -USD 15.7",
+                                  "Answer: -US$15.7", "Answer: $-\\text{15.7}$", "Answer: $-\\ 15.7$",
+                                  "Answer: \\(-\\mathbf{15.7}\\)", "Answer: \u207b15.7",
+                                  "Answer: ( 15.7 )", "Answer: \\boxed{-\\$15.7}", "Answer: $-15.7$", "Answer: \\( -15.7 \\)",
                                   "Answer: -15.7\\%", "Answer: (15.7%)", "Answer: (15.7)%"])
 def test_minus_survives_currency_latex_and_percent(text):
     assert extract_answer(text).value == -15.7
@@ -225,3 +227,54 @@ def test_fraction_route_is_exact_at_halves():
     # Binary 0.0515 * 100 = 5.1499999999999995 rounded to 5.1.
     assert relaxed_match(0.0515, 5.15, 1, "percent")
     assert relaxed_match(0.0045, 0.5, 1, "percent")
+
+
+@pytest.mark.parametrize("text", [
+    "Answer: - $ 15.7",            # dash, space, number: a separator or a bullet, not clearly a minus
+    "**Answer:** \u2014 15.7%",    # an em dash used as a separator
+    "Answer: -( 15.7 )",
+    "Answer: \u00b115.7",
+    "Answer: 15.7% decrease",      # a positive number that says it went down
+    "Answer: 15.7 - rounded",
+])
+def test_ambiguous_forms_fail_closed(text):
+    assert extract_answer(text).status == "unparseable"
+
+
+def test_consistent_direction_words_are_fine():
+    assert extract_answer("Answer: -15.7 (a decrease)").value == -15.7
+    assert extract_answer("Answer: year-over-year growth of 15.7").value == 15.7
+
+
+def test_bullet_under_heading_is_a_list_marker_not_a_minus():
+    assert extract_answer("**Final Answer:**\n- 57.9%").value == 57.9
+
+
+def test_heading_value_and_answer_line_must_agree():
+    assert extract_answer("**Final Answer:**\n\\boxed{15.8}\n\nAnswer: 15.7").status \
+        == "multiple_answers"
+    assert extract_answer("Answer:\n15.7\n...\nAnswer: 15.8").status == "multiple_answers"
+    assert extract_answer("### Final Answer:\nAnswer: 15.7").value == 15.7
+
+
+def test_heading_does_not_read_numbers_from_prose():
+    assert extract_answer("**Final Answer:**\n(Rounded to 1 decimal place)\n").status != "ok"
+    assert extract_answer("**Final Answer:**\nFrom Step 2 the result is\nAnswer: 15.7").value == 15.7
+    assert extract_answer("**Final Answer:**\n15.7 million").value == 15.7
+
+
+def test_percent_sign_rules_out_the_fraction_reading():
+    assert not score("Answer: 0.157%", 15.7068, 15.7, 1, "percent")["relaxed"]
+    assert score("Answer: 0.157", 15.7068, 15.7, 1, "percent")["relaxed"]
+    assert score("Answer: 15.7%", 15.7068, 15.7, 1, "percent")["strict"]
+
+
+def test_latex_thousands_separator():
+    assert extract_answer("Answer: 1{,}234.5").value == 1234.5
+
+
+def test_many_empty_answer_lines_are_fast():
+    import time
+    t0 = time.perf_counter()
+    extract_answer("Answer:\n" * 2000 + "Answer: 15.7")
+    assert time.perf_counter() - t0 < 0.5

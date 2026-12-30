@@ -19,8 +19,10 @@ How one item is made:
    rounds to zero. A question whose wrong method gives the right answer at the
    requested precision cannot tell the two apart, and GRPO would be paid for
    the wrong method (this was 7.7% of training items before the check).
-   What this rule removes, by construction: very small changes (|percent
-   change| below about 2%) and CAGRs below about 3-4% in magnitude, because
+   What this rule removes, by construction: most small changes (|percent
+   change| below about 3-4%; the midpoint formula and dividing by the new
+   value converge on the right answer there) and CAGRs below about 3-4% in
+   magnitude, because
    there the plausible wrong methods (simple averaging, continuous
    compounding, dividing by the new value) round to the same answer as the
    right one. The test sets do not measure those regimes.
@@ -384,6 +386,7 @@ def fam_pct_change(rng, fin, years, labels, statement_rows):
                    if i != j and (i, j) != (a, b) and fin[item][i] > 0]
     # Difference, ratio, dividing by the new value, and the midpoint formula.
     wrong_op = [vb - va, vb / va * 100, (vb - va) / vb * 100, _midpoint_pct(vb, va)]
+    wrong_op += _yearly_shortcuts(fin[item], a, b)
     return dict(vars=dict(item=_q(item, labels), y1=years[a], y2=years[b]), fmt="pct1",
                 value=_pct(vb, va), decimals=1, unit="percent", steps=2,
                 distractors={"wrong_cell": wrong_cell, "wrong_operation": wrong_op,
@@ -403,6 +406,16 @@ CONFUSABLE = {"operating_income": ["pretax"], "gross_profit": ["operating_income
 def _midpoint_pct(new: Fraction, old: Fraction) -> Fraction:
     """The midpoint ("arc") percent change, a real formula but not the one asked."""
     return (new - old) / ((new + old) / 2) * 100
+
+
+def _yearly_shortcuts(series: list[int], a: int, b: int) -> list[Fraction]:
+    """Over a span of two or more years: the sum of the year-by-year percent
+    changes, and their mean. Both are plausible wrong answers for the total
+    change."""
+    if b - a < 2 or any(series[t] <= 0 for t in range(a, b)):
+        return []
+    yearly = [_pct(Fraction(series[t + 1]), Fraction(series[t])) for t in range(a, b)]
+    return [sum(yearly), sum(yearly) / len(yearly)]
 
 
 def _forgot_one_expense(fin, item, t) -> list[Fraction]:
@@ -428,6 +441,9 @@ def fam_margin(rng, fin, years, labels, statement_rows):
     others += [Fraction(fin[c][t]) / rev * 100 for c in CONFUSABLE[item]]
     if derived_hidden:
         others += [x / rev * 100 for x in _forgot_one_expense(fin, item, t)]
+    # This year's profit over another year's revenue.
+    others += [Fraction(fin[item][t]) / Fraction(fin["revenue"][s]) * 100
+               for s in range(len(years)) if s != t]
     wrong_op = [rev / Fraction(fin[item][t]) * 100] if fin[item][t] else []
     return dict(vars=dict(item=_q(item, labels), name=MARGIN_NAMES[item],
                           rev=_q("revenue", labels), y=years[t]),
@@ -451,12 +467,16 @@ def fam_derived_pct_change(rng, fin, years, labels, statement_rows):
     wrong_cell += [_pct(xb, xa) for xa, xb in zip(_forgot_one_expense(fin, item, a),
                                                     _forgot_one_expense(fin, item, b))
                    if xa > 0]
+    if item == "operating_income" and fin["gross_profit"][a] > 0:
+        # Forgetting both operating expenses: the gross-profit change.
+        wrong_cell.append(_pct(Fraction(fin["gross_profit"][b]), Fraction(fin["gross_profit"][a])))
     return dict(vars=dict(item=_q(item, labels), y1=years[a], y2=years[b]), fmt="pct1",
                 value=_pct(vb, va), decimals=1, unit="percent",
                 steps=4 if item == "operating_income" else 3,
                 distractors={"wrong_cell": wrong_cell,
                              "wrong_operation": [vb - va, (vb - va) / vb * 100,
-                                                 _midpoint_pct(vb, va)],
+                                                 _midpoint_pct(vb, va)]
+                             + _yearly_shortcuts(fin[item], a, b),
                              "sign": [-_pct(vb, va)]})
 
 
@@ -574,6 +594,10 @@ def fam_margin_pp_change(rng, fin, years, labels, statement_rows):
         wrong_cell += [xb / Fraction(fin["revenue"][b]) * 100 - xa / Fraction(fin["revenue"][a]) * 100
                        for xa, xb in zip(fa, fb)]
     wrong_op = [m[1], m[0]]
+    # The change in profit divided by revenue, instead of the change in margin.
+    dx = Fraction(fin[item][b] - fin[item][a])
+    ra, rb = Fraction(fin["revenue"][a]), Fraction(fin["revenue"][b])
+    wrong_op += [dx / ra * 100, dx / rb * 100, dx / ((ra + rb) / 2) * 100]
     if m[0] != 0:
         wrong_op.append((m[1] - m[0]) / m[0] * 100)
     if fin[item][a] > 0:

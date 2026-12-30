@@ -67,14 +67,23 @@ _ANSWER_LINE = re.compile(
 _NUMBER = re.compile(
     r"[-+]?\(?[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?\)?|[-+]?\(?[-+]?\.\d+\)?")
 # Every dash-like character a model might use as a minus sign.
-_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"),
-                        "-")
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2014\u2015\u2212\ufe63\uff0d"
+                                 "\u02d7\u2796\u207b\u208b\u00ad"), "-")
+# Words that state a direction. "15.7% decrease" written as a positive number
+# could mean either sign, so a positive value next to one is refused.
+_DOWN_WORDS = re.compile(r"\b(decrease[sd]?|declined?|drop(?:ped)?|fell|fall|reduction|"
+                         r"negative|lower|loss)\b", re.IGNORECASE)
+_UNIT_WORDS = re.compile(r"\b(million|billion|thousand|percent(?:age points?)?|pp|usd|"
+                         r"dollars?|times|x)\b", re.IGNORECASE)
+_LIST_MARKER = re.compile(r"^\s*(?:[-\u2022*]|\d+[.)])\s+")
+_BOXED = re.compile(r"\\boxed\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}")
 
 
 @dataclass(frozen=True)
 class Parsed:
     value: float | None
     status: str  # ok | no_answer | multiple_answers | multiple_numbers | unparseable
+    percent_sign: bool = False  # the answer carried "%": the fraction reading is ruled out
 
 
 def parse_number(token: str) -> float | None:
@@ -102,42 +111,95 @@ def parse_number(token: str) -> float | None:
 
 
 def _clean(line: str) -> str:
+    """Strip presentation so only numbers, signs and words remain."""
     line = line.translate(_DASHES)
-    # Drop LaTeX and markdown wrappers: \boxed{15.7}, $15.7$, \$15.7, \(15.7\),
-    # **15.7**, and the percent sign (both forms are accepted anyway).
-    line = re.sub(r"\\boxed\{([^}]*)\}", r"\1", line)
-    line = re.sub(r"\\[()\[\]]", " ", line)       # \( \) \[ \]
-    line = line.replace("\\,", "")                 # LaTeX thin space: 1\,234
-    line = re.sub(r"\\?[$%~]", "", line)           # $ \$ % \% ~
-    line = line.replace("*", "").replace("`", "")
-    # "- 15.7" and "- (15.7)": a sign separated from its number by a space.
-    line = re.sub(r"(?<![\w.)])([-+])\s+(?=[\d.(])", r"\1", line)
+    # LaTeX and markdown wrappers: \boxed{..}, \text{..}, \mathbf{..}, $..$,
+    # \$, \( \), \[ \], **..**, and spacing commands (\, \! \; \: "\ " {,}).
+    for _ in range(3):
+        line = _BOXED.sub(r"\1", line)
+        line = re.sub(r"\\(?:text|textbf|mathbf|mathrm|mbox)\{([^{}]*)\}", r"\1", line)
+    line = re.sub(r"\\[(\[]\s*", "", line)          # \( \[ and the space after
+    line = re.sub(r"\s*\\[)\]]", " ", line)          # \) \]
+    line = line.replace("{,}", "").replace("\\,", "")
+    line = re.sub(r"\\[!;: ]", "", line)
+    line = re.sub(r"\\?\$\s*", "", line)            # $, \$ and the space after
+    line = re.sub(r"\\?[%~]", "", line)
+    line = line.replace("\u20ac", "").replace("\u00a3", "")
+    line = re.sub(r"\b(?:USD|EUR|GBP|US)(?=[\s\d.(+-]|$)\s*", "", line)
+    line = line.replace("*", "").replace("`", "").replace("\\left", "").replace("\\right", "")
+    # Spaces inside accounting parentheses: "( 15.7 )" -> "(15.7)".
+    line = re.sub(r"\(\s+", "(", line)
+    line = re.sub(r"\s+\)", ")", line)
     return line.strip()
 
 
 def _numbers_on_line(line: str) -> list[float | None]:
-    return [parse_number(m.group(0)) for m in _NUMBER.finditer(_clean(line))]
+    """The numbers on a line, or [None] if the line is ambiguous about sign.
+
+    Fail closed: any sign character left over that is not part of a number (and
+    not a hyphen inside a word), a line that starts with a dash and a space
+    ("— 15.7" is a separator or a list bullet, not clearly a minus), or a
+    positive number next to a word saying it went down."""
+    c = _clean(line)
+    if re.match(r"-\s", c):
+        return [None]
+    matches = list(_NUMBER.finditer(c))
+    leftover = _NUMBER.sub(" ", c)
+    leftover = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "", leftover)
+    if re.search(r"[-+\u00b1]", leftover):
+        return [None]
+    values = [parse_number(m.group(0)) for m in matches]
+    if _DOWN_WORDS.search(c) and any(v is not None and v > 0 for v in values):
+        return [None]
+    return values
+
+
+def _heading_content(line: str) -> str | None:
+    """The answer a heading's following line states, or None if that line is
+    prose (it is then not read as an answer). '\\boxed{15.7}', a bare number, a
+    bullet '- 57.9%' (the dash is a list marker) and a number with unit words
+    all count."""
+    boxed = _BOXED.search(line)
+    if boxed:
+        return boxed.group(1)
+    bare = _LIST_MARKER.sub("", line, count=1)
+    if re.search(r"[A-Za-z]", _UNIT_WORDS.sub("", _clean(bare))):
+        return None
+    return bare
 
 
 def extract_answer(text: str) -> Parsed:
     lines = text.splitlines()
+    matches = [_ANSWER_LINE.match(x) for x in lines]
+    explicit = [bool(m and _clean(m.group(1))) for m in matches]
+    has_digit = [bool(re.search(r"\d", x)) for x in lines]
+    # Index of the next line with a digit and of the next explicit Answer line,
+    # computed once (a scan per heading would be quadratic).
+    nxt_digit, nxt_explicit = [None] * (len(lines) + 1), [None] * (len(lines) + 1)
+    for i in range(len(lines) - 1, -1, -1):
+        nxt_digit[i] = i if has_digit[i] else nxt_digit[i + 1]
+        nxt_explicit[i] = i if explicit[i] else nxt_explicit[i + 1]
     contents = []
-    for i, line in enumerate(lines):
-        m = _ANSWER_LINE.match(line)
+    for i, m in enumerate(matches):
         if not m:
             continue
-        content = m.group(1)
-        if not _clean(content):
-            # A heading such as "**Final Answer:**". If an explicit Answer line
-            # with content follows, that line is the answer and the heading is
-            # skipped. Otherwise the answer is the next line that has a digit,
-            # stepping over separators and LaTeX delimiters ("---", "$$", "\[").
-            rest = lines[i + 1:]
-            if any((a := _ANSWER_LINE.match(x)) and _clean(a.group(1)) for x in rest):
+        if explicit[i]:
+            contents.append(m.group(1))
+            continue
+        # A heading such as "**Final Answer:**". The answer is the next line with
+        # a digit, unless that is itself an explicit Answer line (then the
+        # heading adds nothing). Separators and LaTeX delimiters ("---", "$$",
+        # "\[") are stepped over. If the next digit line is prose, it is not an
+        # answer: the heading is skipped when an explicit Answer line follows,
+        # and otherwise the completion has no parseable answer.
+        j = nxt_digit[i + 1]
+        if j is None or explicit[j]:
+            continue
+        content = _heading_content(lines[j])
+        if content is None:
+            if nxt_explicit[j] is not None:
                 continue
-            content = next((x for x in rest if re.search(r"\d", x)), "")
-            if not content:
-                continue
+            content = ""
         contents.append(content)
     if not contents:
         return Parsed(None, "no_answer")
@@ -151,7 +213,8 @@ def extract_answer(text: str) -> Parsed:
         values.append(nums[0])
     if len(set(values)) > 1:
         return Parsed(None, "multiple_answers")
-    return Parsed(values[0], "ok")
+    percent = any(re.search(r"%|\bpercent\b(?!age points?)", c, re.IGNORECASE) for c in contents)
+    return Parsed(values[0], "ok", percent)
 
 
 def _dec(x: float) -> Decimal:
@@ -301,6 +364,8 @@ def score(text: str, gold: float, gold_rounded: float, decimals: int | None, uni
     """Everything evaluation records about one completion."""
     parsed = extract_answer(text)
     pred = parsed.value
+    # "0.157%" says 0.157 percent: the fraction reading (15.7%) is ruled out.
+    unit = "value" if parsed.percent_sign and unit == "percent" else unit
     relaxed = relaxed_match(pred, gold, decimals, unit)
     if decimals is None and not relaxed and _usable(pred):
         # FinQA: the benchmark's own published (rounded) answer is also right.
