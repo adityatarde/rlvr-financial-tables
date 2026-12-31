@@ -1,0 +1,86 @@
+{
+  "near_miss": {
+    "test_id": {
+      "double_rounding": 2,
+      "imprecise_intermediate": 59,
+      "imprecise_with_enough_digits": 54
+    },
+    "test_template": {
+      "imprecise_intermediate": 63,
+      "imprecise_with_enough_digits": 62,
+      "double_rounding": 2,
+      "not_shown": 4
+    },
+    "test_range": {
+      "imprecise_intermediate": 42,
+      "imprecise_with_enough_digits": 37,
+      "not_shown": 4,
+      "double_rounding": 3
+    },
+    "test_type": {
+      "imprecise_intermediate": 84,
+      "imprecise_with_enough_digits": 77,
+      "double_rounding": 8,
+      "not_shown": 1
+    },
+    "all": {
+      "double_rounding": 15,
+      "imprecise_intermediate": 248,
+      "imprecise_with_enough_digits": 230,
+      "not_shown": 9
+    }
+  },
+  "wrong_cell": {
+    "test_id": {
+      "total": 19,
+      "operating_questions": 19,
+      "subtracted_interest": 2,
+      "used_income_before_taxes": 15
+    },
+    "test_template": {
+      "total": 26,
+      "operating_questions": 24,
+      "subtracted_interest": 14,
+      "used_income_before_taxes": 10
+    },
+    "test_range": {
+      "total": 28,
+      "operating_questions": 28,
+      "used_income_before_taxes": 23,
+      "subtracted_interest": 5
+    },
+    "test_type": {
+      "total": 22,
+      "operating_questions": 19,
+      "used_income_before_taxes": 8,
+      "subtracted_interest": 2
+    },
+    "all": {
+      "total": 95,
+      "operating_questions": 90,
+      "subtracted_interest": 23,
+      "used_income_before_taxes": 56
+    }
+  },
+  "other": {
+    "test_id": {
+      "total": 4
+    },
+    "test_template": {
+      "total": 14,
+      "within_5pct": 2
+    },
+    "test_range": {
+      "total": 16,
+      "within_5pct": 7
+    },
+    "test_type": {
+      "total": 129,
+      "within_5pct": 82
+    },
+    "all": {
+      "total": 163,
+      "within_5pct": 91
+    }
+  }
+}

@@ -2,6 +2,14 @@
 
 The lab notebook for this project. One short entry per milestone: what was done, why, the number, what surprised me, what comes next. Negative results are logged like any other. Newest entry first.
 
+## 2026-12-30 · M2: evaluation instrument and zero-shot baseline
+
+- **Done.** A table-and-question generator with six splits (train 5,000; val 500; four 1,000-item tests held out by phrasing, number range and question type), a scorer that is also the GRPO reward, a 200-item audited FinQA slice, a batched evaluation runner, and the zero-shot baseline for `Qwen3-4B-Instruct-2507`.
+- **Why.** Every later number is read through this instrument. A reward that pays for a wrong method would teach that method, so the instrument had to be right before anything is trained.
+- **Number.** Correct at the requested precision: 91.5% in distribution, 88.8% new phrasings, 89.7% numbers 1,000x larger, 70.4% new question types, 77.0% on FinQA. Sampled 8 times per prompt, 81.5% of validation prompts are always right and 5.0% always wrong, so only 13.5% would give GRPO a gradient.
+- **Surprised me.** The instrument took four adversarial review rounds, and four baseline attempts were stopped or discarded as fixes changed the data. The first reward (1% or half a unit) paid a known wrong method on 7.7% of training items, and the parser once flipped the sign of "-USD 15.7". After round four I measured the remaining slack instead of chasing it: unlisted wrong methods are paid on at most 2 per 1,000 test items. The baseline's main failure was also not what I expected. Most wrong answers are close: 272 of 596 are near misses, and in 248 of those the unrounded value the model wrote was already off, usually in the third or fourth digit of a division or root. My first reading, that it carried too few digits, was wrong. A review showed the digits themselves are wrong (more digits were not needed in 230 of 248), and the classifier was fixed to check the written value first. The main systematic method error is treating interest expense as operating (by keyword match, 79 of 95 wrong-cell answers).
+- **Next.** M3: SFT on worked solutions. Before M4, decide how GRPO gets enough mixed prompts (harder items, filtering to prompts the model gets right only sometimes, or larger groups), because at 13.5% most groups teach nothing. Expectation E2 of the design predicted this constraint; how much it limits GRPO is an M4 measurement.
+
 ## 2026-12-29 · M1: environment and first zero-shot run
 
 - **Done.** Built a pinned environment in WSL2: uv, PyTorch 2.16 with its bundled CUDA 13.2 runtime, transformers 5.27, TRL 1.21, PEFT 0.22, bitsandbytes 0.51. Ran `Qwen3-4B-Instruct-2507` zero-shot on one gross-profit-growth question, greedy and with a sampled group of 8.

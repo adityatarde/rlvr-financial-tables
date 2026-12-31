@@ -1,0 +1,163 @@
+split,family,method,kind,items_checked,paid,rate
+val,average,average without the first year,wrong,44,0,0.0
+val,average,average without the last year,wrong,44,0,0.0
+val,average,median,wrong,44,0,0.0
+val,average,ANY wrong method,wrong,55,0,0.0
+val,change,ANY wrong method,wrong,60,0,0.0
+val,derived_pct_change,annualised (CAGR) over the span,wrong,21,0,0.0
+val,derived_pct_change,inputs rounded to 0.1 million first,approximation,67,5,0.0746
+val,derived_pct_change,log change ln(new/old),wrong,67,0,0.0
+val,derived_pct_change,"new-value base, sign flipped",wrong,67,0,0.0
+val,derived_pct_change,ANY wrong method,wrong,67,0,0.0
+val,lookup,ANY wrong method,wrong,70,0,0.0
+val,margin,complement (100 - margin),wrong,56,0,0.0
+val,margin,operating income also minus interest and tax,wrong,20,0,0.0
+val,margin,profit / cost of revenue,wrong,56,0,0.0
+val,margin,profit / gross profit,wrong,36,0,0.0
+val,margin,ANY wrong method,wrong,56,0,0.0
+val,pct_change,annualised (CAGR) over the span,wrong,22,0,0.0
+val,pct_change,inputs rounded to 0.1 million first,approximation,75,8,0.1067
+val,pct_change,log change ln(new/old),wrong,75,0,0.0
+val,pct_change,"new-value base, sign flipped",wrong,75,0,0.0
+val,pct_change,ANY wrong method,wrong,75,0,0.0
+val,ratio,current assets / (current liabilities + long-term debt),wrong,29,0,0.0
+val,ratio,debt / (debt + equity),wrong,28,0,0.0
+val,ratio,quick ratio (without inventory),wrong,29,0,0.0
+val,ratio,short-term debt / equity,wrong,28,0,0.0
+val,ratio,ANY wrong method,wrong,57,0,0.0
+val,share,part / (cost of revenue + R&D + SG&A),wrong,30,0,0.0
+val,share,part / current liabilities,wrong,30,0,0.0
+val,share,part / gross profit,wrong,30,0,0.0
+val,share,part / total liabilities and equity,wrong,30,0,0.0
+val,share,ANY wrong method,wrong,60,0,0.0
+test_id,average,average without the first year,wrong,95,0,0.0
+test_id,average,average without the last year,wrong,95,0,0.0
+test_id,average,median,wrong,95,0,0.0
+test_id,average,ANY wrong method,wrong,139,0,0.0
+test_id,change,ANY wrong method,wrong,125,0,0.0
+test_id,derived_pct_change,annualised (CAGR) over the span,wrong,29,0,0.0
+test_id,derived_pct_change,inputs rounded to 0.1 million first,approximation,114,10,0.0877
+test_id,derived_pct_change,log change ln(new/old),wrong,115,0,0.0
+test_id,derived_pct_change,"new-value base, sign flipped",wrong,115,0,0.0
+test_id,derived_pct_change,ANY wrong method,wrong,115,0,0.0
+test_id,lookup,ANY wrong method,wrong,139,0,0.0
+test_id,margin,complement (100 - margin),wrong,125,0,0.0
+test_id,margin,operating income also minus interest and tax,wrong,44,0,0.0
+test_id,margin,profit / cost of revenue,wrong,125,0,0.0
+test_id,margin,profit / gross profit,wrong,92,0,0.0
+test_id,margin,ANY wrong method,wrong,125,0,0.0
+test_id,pct_change,annualised (CAGR) over the span,wrong,36,0,0.0
+test_id,pct_change,inputs rounded to 0.1 million first,approximation,113,11,0.0973
+test_id,pct_change,log change ln(new/old),wrong,114,0,0.0
+test_id,pct_change,"new-value base, sign flipped",wrong,114,0,0.0
+test_id,pct_change,ANY wrong method,wrong,114,0,0.0
+test_id,ratio,current assets / (current liabilities + long-term debt),wrong,61,0,0.0
+test_id,ratio,debt / (debt + equity),wrong,49,1,0.0204
+test_id,ratio,quick ratio (without inventory),wrong,61,0,0.0
+test_id,ratio,short-term debt / equity,wrong,49,0,0.0
+test_id,ratio,ANY wrong method,wrong,110,1,0.0091
+test_id,share,part / (cost of revenue + R&D + SG&A),wrong,59,0,0.0
+test_id,share,part / current liabilities,wrong,74,0,0.0
+test_id,share,part / gross profit,wrong,59,0,0.0
+test_id,share,part / total liabilities and equity,wrong,74,0,0.0
+test_id,share,ANY wrong method,wrong,133,0,0.0
+test_template,average,average without the first year,wrong,72,0,0.0
+test_template,average,average without the last year,wrong,72,0,0.0
+test_template,average,median,wrong,72,0,0.0
+test_template,average,ANY wrong method,wrong,123,0,0.0
+test_template,change,ANY wrong method,wrong,112,0,0.0
+test_template,derived_pct_change,annualised (CAGR) over the span,wrong,37,0,0.0
+test_template,derived_pct_change,inputs rounded to 0.1 million first,approximation,111,12,0.1081
+test_template,derived_pct_change,log change ln(new/old),wrong,111,0,0.0
+test_template,derived_pct_change,"new-value base, sign flipped",wrong,111,0,0.0
+test_template,derived_pct_change,ANY wrong method,wrong,111,0,0.0
+test_template,lookup,ANY wrong method,wrong,126,0,0.0
+test_template,margin,complement (100 - margin),wrong,131,0,0.0
+test_template,margin,operating income also minus interest and tax,wrong,49,0,0.0
+test_template,margin,profit / cost of revenue,wrong,131,0,0.0
+test_template,margin,profit / gross profit,wrong,87,0,0.0
+test_template,margin,ANY wrong method,wrong,131,0,0.0
+test_template,pct_change,annualised (CAGR) over the span,wrong,40,0,0.0
+test_template,pct_change,inputs rounded to 0.1 million first,approximation,131,12,0.0916
+test_template,pct_change,log change ln(new/old),wrong,131,0,0.0
+test_template,pct_change,"new-value base, sign flipped",wrong,131,0,0.0
+test_template,pct_change,ANY wrong method,wrong,131,0,0.0
+test_template,ratio,current assets / (current liabilities + long-term debt),wrong,51,0,0.0
+test_template,ratio,debt / (debt + equity),wrong,71,1,0.0141
+test_template,ratio,quick ratio (without inventory),wrong,51,0,0.0
+test_template,ratio,short-term debt / equity,wrong,71,0,0.0
+test_template,ratio,ANY wrong method,wrong,122,1,0.0082
+test_template,share,part / (cost of revenue + R&D + SG&A),wrong,71,0,0.0
+test_template,share,part / current liabilities,wrong,73,0,0.0
+test_template,share,part / gross profit,wrong,71,0,0.0
+test_template,share,part / total liabilities and equity,wrong,73,0,0.0
+test_template,share,ANY wrong method,wrong,144,0,0.0
+test_range,average,average without the first year,wrong,89,0,0.0
+test_range,average,average without the last year,wrong,89,0,0.0
+test_range,average,median,wrong,89,0,0.0
+test_range,average,ANY wrong method,wrong,129,0,0.0
+test_range,change,ANY wrong method,wrong,124,0,0.0
+test_range,derived_pct_change,annualised (CAGR) over the span,wrong,34,0,0.0
+test_range,derived_pct_change,inputs rounded to 0.1 million first,approximation,135,135,1.0
+test_range,derived_pct_change,log change ln(new/old),wrong,135,0,0.0
+test_range,derived_pct_change,"new-value base, sign flipped",wrong,135,0,0.0
+test_range,derived_pct_change,ANY wrong method,wrong,135,0,0.0
+test_range,lookup,ANY wrong method,wrong,130,0,0.0
+test_range,margin,complement (100 - margin),wrong,120,0,0.0
+test_range,margin,operating income also minus interest and tax,wrong,39,0,0.0
+test_range,margin,profit / cost of revenue,wrong,120,0,0.0
+test_range,margin,profit / gross profit,wrong,78,0,0.0
+test_range,margin,ANY wrong method,wrong,120,0,0.0
+test_range,pct_change,annualised (CAGR) over the span,wrong,32,0,0.0
+test_range,pct_change,inputs rounded to 0.1 million first,approximation,116,109,0.9397
+test_range,pct_change,log change ln(new/old),wrong,116,0,0.0
+test_range,pct_change,"new-value base, sign flipped",wrong,116,0,0.0
+test_range,pct_change,ANY wrong method,wrong,116,0,0.0
+test_range,ratio,current assets / (current liabilities + long-term debt),wrong,67,0,0.0
+test_range,ratio,debt / (debt + equity),wrong,56,0,0.0
+test_range,ratio,quick ratio (without inventory),wrong,67,0,0.0
+test_range,ratio,short-term debt / equity,wrong,56,0,0.0
+test_range,ratio,ANY wrong method,wrong,123,0,0.0
+test_range,share,part / (cost of revenue + R&D + SG&A),wrong,58,0,0.0
+test_range,share,part / current liabilities,wrong,65,0,0.0
+test_range,share,part / gross profit,wrong,58,0,0.0
+test_range,share,part / total liabilities and equity,wrong,65,0,0.0
+test_range,share,ANY wrong method,wrong,123,0,0.0
+test_type,cagr,CAGR from the second year,wrong,518,1,0.0019
+test_type,cagr,median yearly change,wrong,519,1,0.0019
+test_type,cagr,root over periods - 1,wrong,274,0,0.0
+test_type,cagr,ANY wrong method,wrong,526,1,0.0019
+test_type,margin_pp_change,change of margin over cost of revenue,wrong,474,1,0.0021
+test_type,margin_pp_change,margins rounded to 0.1 before subtracting,approximation,474,339,0.7152
+test_type,margin_pp_change,ANY wrong method,wrong,474,1,0.0021
+train,average,average without the first year,wrong,406,1,0.0025
+train,average,average without the last year,wrong,406,1,0.0025
+train,average,median,wrong,406,2,0.0049
+train,average,ANY wrong method,wrong,618,2,0.0032
+train,change,ANY wrong method,wrong,613,0,0.0
+train,derived_pct_change,annualised (CAGR) over the span,wrong,167,0,0.0
+train,derived_pct_change,inputs rounded to 0.1 million first,approximation,623,83,0.1332
+train,derived_pct_change,log change ln(new/old),wrong,623,0,0.0
+train,derived_pct_change,"new-value base, sign flipped",wrong,623,0,0.0
+train,derived_pct_change,ANY wrong method,wrong,623,0,0.0
+train,lookup,ANY wrong method,wrong,599,0,0.0
+train,margin,complement (100 - margin),wrong,659,0,0.0
+train,margin,operating income also minus interest and tax,wrong,215,0,0.0
+train,margin,profit / cost of revenue,wrong,659,0,0.0
+train,margin,profit / gross profit,wrong,421,0,0.0
+train,margin,ANY wrong method,wrong,659,0,0.0
+train,pct_change,annualised (CAGR) over the span,wrong,167,0,0.0
+train,pct_change,inputs rounded to 0.1 million first,approximation,632,73,0.1155
+train,pct_change,log change ln(new/old),wrong,639,0,0.0
+train,pct_change,"new-value base, sign flipped",wrong,639,0,0.0
+train,pct_change,ANY wrong method,wrong,639,0,0.0
+train,ratio,current assets / (current liabilities + long-term debt),wrong,306,0,0.0
+train,ratio,debt / (debt + equity),wrong,326,1,0.0031
+train,ratio,quick ratio (without inventory),wrong,306,0,0.0
+train,ratio,short-term debt / equity,wrong,326,0,0.0
+train,ratio,ANY wrong method,wrong,632,1,0.0016
+train,share,part / (cost of revenue + R&D + SG&A),wrong,291,0,0.0
+train,share,part / current liabilities,wrong,326,0,0.0
+train,share,part / gross profit,wrong,291,1,0.0034
+train,share,part / total liabilities and equity,wrong,326,0,0.0
+train,share,ANY wrong method,wrong,617,1,0.0016

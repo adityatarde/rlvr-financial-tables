@@ -213,6 +213,7 @@ def figures(run, label, rows, fam_rows, fail_rows, samp):
                       elinewidth=1, label=series if first else None)
             first = False
     ax.set_yticks(ys, [SPLIT_LABEL[r["split"]] for r in rows])
+    ax.set_ylim(-0.5, len(rows) - 0.5)
     ax.set_xlim(0, 100)
     ax.set_xlabel("Accuracy (%), 95% Wilson interval")
     ax.set_title(f"Accuracy by test split: {label}")
